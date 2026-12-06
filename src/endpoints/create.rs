@@ -56,13 +56,7 @@ pub fn expiration_to_timestamp(expiration: &str, timenow: i64) -> i64 {
         "24hour" => timenow + 60 * 60 * 24,
         "3days" => timenow + 60 * 60 * 24 * 3,
         "1week" => timenow + 60 * 60 * 24 * 7,
-        "never" => {
-            if ARGS.eternal_pasta {
-                timenow + 60 * 60 * 24 * 7
-            } else {
-                0
-            }
-        }
+        "never" => timenow + 60 * 60 * 24 * 7,
         _ => {
             log::error!("{}", "Unexpected expiration time!");
             timenow + 60 * 60 * 24 * 7

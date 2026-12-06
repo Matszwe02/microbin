@@ -6,7 +6,7 @@ use crate::endpoints::{
     pasta as pasta_endpoint, qr, remove, static_resources,
 };
 use crate::pasta::Pasta;
-use crate::util::db::{read_all};
+use crate::util::db::{read_all, update_all};
 use crate::util::telemetry::start_telemetry_thread;
 use actix_web::middleware::Condition;
 use actix_web::{middleware, web, App, HttpServer};
@@ -97,12 +97,30 @@ async fn main() -> std::io::Result<()> {
         }
     };
 
-    let pastas = match read_all() {
+    let mut pastas = match read_all() {
         Ok(v) => v,
         Err(e) => {
             panic!("Could not read pastas {}", e)
         }
     };
+
+    // Migrate legacy never-expiring pastas: they now expire 1 week from startup
+    {
+        let timenow = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        let mut changed = false;
+        for p in pastas.iter_mut().filter(|p| p.expiration == 0) {
+            p.expiration = timenow + 60 * 60 * 24 * 7;
+            changed = true;
+        }
+        if changed {
+            if let Err(e) = update_all(&pastas) {
+                log::error!("Failed to migrate eternal pastas: {}", e);
+            }
+        }
+    }
 
     let data = web::Data::new(AppState {
         pastas: Mutex::new(pastas),
